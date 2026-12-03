@@ -1,0 +1,15 @@
+/* Shared vertical rhythm for public landing-page content below the hero. */
+.page-content {
+    display: flex;
+    flex-direction: column;
+    padding: 5rem 10rem;
+    gap: 75px
+}
+/* Reduce outer spacing so the content remains usable on tablet and mobile widths. */
+@media (max-width: 1024px) {
+        .page-content {
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem;
+        }
+    }

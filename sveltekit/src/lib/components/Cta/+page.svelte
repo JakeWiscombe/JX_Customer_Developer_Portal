@@ -82,6 +82,10 @@
         font-weight: 500;
     }
 
+    .tagline p {
+        margin: 0;
+    }
+
     .call-to-action .title {
         line-height: 1.25;
         color: var(--text-color);

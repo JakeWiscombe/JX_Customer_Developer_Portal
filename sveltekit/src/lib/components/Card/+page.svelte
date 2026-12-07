@@ -48,7 +48,7 @@
         <h1>{title}</h1>
         <p>{description}</p>
         <span class="read-link">
-            Read Article
+            {link ? 'Read more' : 'Learn more'}
             <i class="fa-solid fa-arrow-right-long"></i>
         </span>
     </div>

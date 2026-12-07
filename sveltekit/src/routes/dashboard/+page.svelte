@@ -31,7 +31,7 @@
 		<header class="welcome-panel">
 			<div class="eyebrow"><span class="sparkle">✦</span> Welcome back</div>
             <h1>Good morning, <span>{data.user.username}</span></h1>
-			<p>Here's an overview of your JX account.</p>
+			<p>Here's an overview of your account.</p>
 		</header>
 
         <div class="card-section" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 25px; justify-content: center; flex: 2 1;">
@@ -68,15 +68,6 @@
 </div>
 
 <style>
-	/* Dashboard shell and shared heading/panel layout. */
-	:root {
-		--background-color: #2b2d31;
-		--text-color: #f2f3f5;
-		--primary-color: #16214d;
-		--primary-hover-color: #cfcfcf;
-		--secondary-color: #4e5058;
-		--secondary-hover-color: #3a3b40;
-	}
 
 	:global(*) {
 		box-sizing: border-box;

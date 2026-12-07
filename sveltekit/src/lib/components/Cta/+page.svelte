@@ -84,10 +84,12 @@
 
     .call-to-action .title {
         line-height: 1.25;
+        color: var(--text-color);
     }
 
     .call-to-action .description {
-		font-size: 1rem
+		font-size: 1rem;
+		color: var(--secondary-text-color);
     }
 
     @media (max-width: 1200px) {

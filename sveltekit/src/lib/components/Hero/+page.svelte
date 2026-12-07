@@ -109,6 +109,7 @@
 
     .hero-content h1 {
         font-size: clamp(2.75rem, 8vw, 5.75rem);
+        color: var(--text-color);
         width: 65%;
         line-height: 1.05;
         letter-spacing: -0.055em;
@@ -116,7 +117,7 @@
 
     .hero-content p {
         margin-top: 1.5rem;
-        color: rgba(255, 255, 255, 0.86);
+        color: var(--secondary-text-color);
         font-size: clamp(1.05rem, 2vw, 1.25rem);
         line-height: 1.65;
     }

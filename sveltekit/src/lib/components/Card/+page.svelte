@@ -9,14 +9,14 @@
 <script lang="ts">
     import '../../../routes/global.css';
 
-    // The parent supplies content and artwork; defaults keep the icon, alt text, and link optional.
+    // The parent supplies content and artwork; the card becomes a link only when `link` is provided.
     let {
         title,
         description,
         image,
         icon = '',
         imageAlt = title,
-        link = '#'
+        link
     }: 
     {
         title: string;
@@ -26,10 +26,16 @@
         imageAlt?: string;
         link?: string;
     } = $props();
+
 </script>
 
 <!-- Reusable editorial card: artwork on top, article metadata and destination below. -->
-<article class="card">
+<svelte:element
+    this={link ? 'a' : 'article'}
+    href={link}
+    target={link?.startsWith('http') ? '_blank' : undefined}
+    class="card"
+>
     <div class="cover" role="img" aria-label={imageAlt}>
         <img src={image} alt={imageAlt} />
         <div class="cover-shade"></div>
@@ -41,14 +47,12 @@
         </div>
         <h1>{title}</h1>
         <p>{description}</p>
-        <a class="read-link" href={link}>
+        <span class="read-link">
             Read Article
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M3.5 10h12m-5-5 5 5-5 5" />
-            </svg>
-        </a>
+            <i class="fa-solid fa-arrow-right-long"></i>
+        </span>
     </div>
-</article>
+</svelte:element>
 
 <style>
 
@@ -81,6 +85,19 @@
 		border-radius: 25px;
 		background: #fff;
 		box-shadow: 0 12px 32px rgba(24, 39, 68, 0.12);
+		color: inherit;
+		text-decoration: none;
+		transition: transform 160ms ease, box-shadow 160ms ease;
+	}
+
+	a.card:hover {
+		transform: translateY(-3px);
+		box-shadow: 0 16px 36px rgba(24, 39, 68, 0.16);
+	}
+
+	a.card:focus-visible {
+		outline: 3px solid rgba(8, 118, 249, 0.35);
+		outline-offset: 4px;
 	}
 
 	.cover {
@@ -114,7 +131,7 @@
 	.icon {
 		position: absolute;
 		bottom: 175px;
-		left: 16px;
+		/* left: 16px; */
 		width: 42px;
 		height: 42px;
 		display: grid;
@@ -132,7 +149,7 @@
 	h1 {
 		margin: 0 0 7px;
 		font-size: 18px;
-		font-weight: 750;
+		font-weight: 600;
 		letter-spacing: -0.55px;
 		line-height: 1.3;
 	}
@@ -164,19 +181,6 @@
 		outline: 3px solid rgba(8, 118, 249, 0.35);
 		outline-offset: 4px;
 		border-radius: 3px;
-	}
-
-	.read-link svg {
-		width: 17px;
-		stroke: currentColor;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-		stroke-width: 2;
-		transition: transform 160ms ease;
-	}
-
-	.read-link:hover svg {
-		transform: translateX(3px);
 	}
 
 	@media (max-width: 420px) {

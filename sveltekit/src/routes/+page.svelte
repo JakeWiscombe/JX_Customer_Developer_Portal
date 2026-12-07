@@ -56,6 +56,7 @@
 			image={slide1Image}
 			icon="fa-regular fa-hand"
 			imageAlt="Laptop displaying the JX welcome screen"
+			link="/getting-started"
 		/>
 		<Card
 			title="Frequently Asked Questions"
@@ -63,14 +64,15 @@
 			image={slide2Image}
 			icon="fa-regular fa-question-circle"
 			imageAlt="Frequently asked questions preview"
+			link="/faq"
 		/>
 		<Card
 			title="Explore Our Resources"
 			description="Find guides, documentation and helpful information in our knowledge base."
 			image={slide3Image}
 			icon="fa-regular fa-file-lines"
-
 			imageAlt="Resources and documentation preview"
+			link="/knowledge"
 		/>
 	</div>
 
@@ -80,6 +82,7 @@
 		image={slide5Image}
 		tagline="Positions closing very soon"
 		icon="fa-regular fa-clock"
+		link="/careers"
 	/>
 
 </div>

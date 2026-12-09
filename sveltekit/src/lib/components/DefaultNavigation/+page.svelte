@@ -80,12 +80,12 @@
 			<a href="/" onclick={() => (menuOpen = false)}>Home</a>
 			<a href="/knowledge" onclick={() => (menuOpen = false)}>Knowledge Base</a>
 			<a href="/careers" onclick={() => (menuOpen = false)}>Careers</a>
-			<a href={user ? '/dashboard' : 'http://localhost:3000/login'} onclick={() => (menuOpen = false)}>Customer Portal</a>
+			<a href={user ? '/dashboard' : '/login'} onclick={() => (menuOpen = false)}>Customer Portal</a>
 			<a href="https://discord.gg/abYTDp3pHZ" target="_blank" rel="noreferrer" onclick={() => (menuOpen = false)}>Our Discord</a>
 		</div>
 
 		<div class="login-logout">
-			<a class="nav-button" href={user ? '/dashboard' : 'http://localhost:3000/login'} onclick={() => (menuOpen = false)}>
+			<a class="nav-button" href={user ? '/dashboard' : '/login'} onclick={() => (menuOpen = false)}>
 				<i class={user ? 'fa-solid fa-arrow-up-right-from-square' : 'fa-brands fa-discord'}></i>
 				{user ? 'Go to Dashboard' : 'Login with Discord'}
 			</a>

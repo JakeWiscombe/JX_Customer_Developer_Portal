@@ -136,7 +136,7 @@
 		margin: 10px 0 3px;
 		color: var(--primary-color);
 		font-size: clamp(25px, 3vw, 34px);
-		font-weight: 650;
+		font-weight: 500;
 		letter-spacing: -1.5px;
 	}
 

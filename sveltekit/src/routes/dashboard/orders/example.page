@@ -1,0 +1,471 @@
+<script>
+	import DashboardNavigation from '#lib/components/DashboardNavigation/+page.svelte';
+
+	let { data, form } = $props();
+	const statuses = ['Queued', 'In Progress', 'Testing', 'Awaiting Review', 'Completed'];
+
+	// Converts the API's integer pence value into a localized GBP display; null means management has not priced the order yet.
+	/** @param {number | null} amountMinor @param {string} currency */
+	function formatCurrency(amountMinor, currency) {
+		if (typeof amountMinor !== 'number' || !Number.isSafeInteger(amountMinor)) {
+			return 'Not set';
+		}
+
+		return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amountMinor / 100);
+	}
+</script>
+
+<svelte:head>
+	<title>My Orders · JX Connect</title>
+	<meta name="description" content="Create orders and view orders assigned to you or linked to your customer ID." />
+</svelte:head>
+
+<div class="dashboard-shell">
+	<!-- Shared sidebar navigation sits beside the page's scrollable order content. -->
+	<DashboardNavigation />
+
+	<main class="main-content">
+		<!-- Page heading and role-specific guidance. -->
+		<header class="welcome-panel">
+			<div class="eyebrow"><span class="sparkle">✦</span> Order management</div>
+			<h1>My <span>Orders</span></h1>
+			<p>
+				{#if data.user.roles?.management}
+					You can view all orders and filter by assignee or status.
+				{:else if data.user.roles?.development}
+					You can view unassigned orders and orders assigned to you.
+				{:else}
+					Create orders and view orders linked to your customer Discord ID.
+				{/if}
+			</p>
+		</header>
+
+		<!-- Customer orders use the signed-in Discord ID; management sets price and assignment later. -->
+		{#if !data.user.roles?.management && !data.user.roles?.development}
+			<section class="order-panel" aria-labelledby="create-order-title">
+				<div class="section-heading">
+					<h2 id="create-order-title">Create an order</h2>
+					<span class="section-note">Your Discord account will be recorded as the customer and creator</span>
+				</div>
+
+				{#if form?.success}
+					<p class="form-success" role="status">{form.success}</p>
+				{/if}
+				{#if form?.error}
+					<p class="form-error" role="alert">{form.error}</p>
+				{/if}
+
+				<form class="order-form" method="POST" action="?/createOrder">
+					<label>
+						Order title
+						<input
+							name="title"
+							type="text"
+							maxlength="120"
+							required
+							value={form?.values?.title ?? ''}
+						/>
+					</label>
+
+					<label>
+						Description
+						<textarea
+							name="description"
+							maxlength="5000"
+							rows="4"
+							required
+						>{form?.values?.description ?? ''}</textarea>
+					</label>
+
+					<button type="submit">Create order</button>
+				</form>
+			</section>
+		{/if}
+
+		<!-- Filters submit query parameters to the page load function; each result links to its detail page. -->
+		<section class="orders-section" aria-labelledby="orders-list-title">
+			<div class="section-heading">
+				<h2 id="orders-list-title">{data.user.roles?.management ? 'Orders' : data.user.roles?.development ? 'Developer queue' : 'Your orders'}</h2>
+				<span class="section-note">{data.orders.length} total</span>
+			</div>
+
+			{#if data.user.roles?.management}
+				<form class="order-filter" method="GET">
+					<label for="assigned-order-filter">Assigned to</label>
+					<select id="assigned-order-filter" name="assignedTo">
+						<option value="all" selected={data.selectedAssignee === 'all'}>All orders</option>
+						<option value="unassigned" selected={data.selectedAssignee === 'unassigned'}>Unassigned</option>
+						{#each data.users as account (account.discordId)}
+							<option
+								value={account.discordId}
+								selected={data.selectedAssignee === account.discordId}
+							>
+								{account.username} ({account.discordId})
+							</option>
+						{/each}
+					</select>
+					<label for="order-status-filter">Order status</label>
+					<select id="order-status-filter" name="status">
+						<option value="all" selected={data.selectedStatus === 'all'}>All statuses</option>
+						{#each statuses as status}
+							<option value={status} selected={data.selectedStatus === status}>{status}</option>
+						{/each}
+					</select>
+					<button type="submit">Filter</button>
+				</form>
+			{/if}
+
+			{#if data.orders.length === 0}
+				<div class="empty-state">
+					{data.user.roles?.management
+						? 'No orders match this filter.'
+						: data.user.roles?.development
+							? 'No unassigned orders or orders assigned to you are available.'
+							: 'No orders are linked to your customer Discord ID yet.'}
+				</div>
+			{:else}
+				<div class="order-list">
+					{#each data.orders as order (order.id)}
+						<a class="order-card" href={`/dashboard/orders/${order.id}`}>
+							<div class="order-heading">
+								<div class="order-title">
+									<strong class="order-reference">{order.reference} - {order.title}</strong>
+									<span class="status-badge">{order.status}</span>
+								</div>
+								<time datetime={order.createdAt}>{order.createdAt.slice(0, 10)}</time>
+							</div>
+							<div class="order-summary">
+								<span>{formatCurrency(order.amountMinor, order.currency)}</span>
+							</div>
+							<p class="order-description">{order.description}</p>
+							<div class="order-people">
+								<span>Customer: {order.customerId}</span>
+								<span>Created by: {order.createdByUsername} ({order.createdBy})</span>
+								{#if order.assignedTo}
+									<span>Assigned to: {order.assignedToUsername} ({order.assignedTo})</span>
+								{:else}
+									<span>Unassigned</span>
+								{/if}
+							</div>
+						</a>
+					{/each}
+				</div>
+			{/if}
+		</section>
+	</main>
+</div>
+
+<style>
+	/* Page frame, content width, and shared panel surfaces. */
+	:global(*) {
+		box-sizing: border-box;
+	}
+
+	:global(body) {
+		margin: 0;
+		font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		color: #16214d;
+	}
+
+	:global(a) {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.dashboard-shell {
+		display: flex;
+		min-height: 100vh;
+		background: #f0f1f6;
+	}
+
+	.main-content {
+		width: min(100% - 224px, 1440px);
+		margin: 0 auto;
+		padding: 28px 32px 24px;
+	}
+
+	.welcome-panel,
+	.order-panel,
+	.order-card,
+	.empty-state {
+		border: 1px solid #dfe2eb;
+		border-radius: 15px;
+		background: #fff;
+		box-shadow: 0 2px 4px rgba(17, 29, 76, 0.025);
+	}
+
+	.welcome-panel {
+		min-height: 144px;
+		padding: 24px 28px;
+	}
+
+	/* Heading and section labels. */
+	.eyebrow {
+		display: flex;
+		width: fit-content;
+		align-items: center;
+		gap: 7px;
+		padding: 5px 10px;
+		border: 1px solid #d8dce8;
+		border-radius: 20px;
+		background: #f5f6fa;
+		color: #667397;
+		font-size: 10px;
+	}
+
+	.sparkle {
+		color: #5977c7;
+		font-size: 13px;
+	}
+
+	h1 {
+		margin: 10px 0 3px;
+		color: #16214d;
+		font-size: clamp(25px, 3vw, 34px);
+		letter-spacing: -1.5px;
+	}
+
+	h1 span {
+		color: #4774e5;
+	}
+
+	.welcome-panel p {
+		margin: 0;
+		color: #8290b0;
+		font-size: 12px;
+	}
+
+	.order-panel,
+	.orders-section {
+		margin-top: 24px;
+		padding: 20px;
+	}
+
+	/* Create-order form and list filters. */
+	.section-heading {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 14px;
+	}
+
+	.section-heading h2 {
+		margin: 0;
+		color: #16214d;
+		font-size: 14px;
+	}
+
+	.order-filter {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-bottom: 14px;
+		color: #596c9e;
+		font-size: 12px;
+	}
+
+	.order-filter select {
+		min-width: 180px;
+		padding: 8px 10px;
+		border: 1px solid #dfe2eb;
+		border-radius: 8px;
+		background: #fff;
+		color: #16214d;
+		font: inherit;
+	}
+
+	.order-filter button {
+		padding: 8px 12px;
+		border: 0;
+		border-radius: 8px;
+		background: #16214d;
+		color: #fff;
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.section-note {
+		color: #96a0b9;
+		font-size: 10px;
+	}
+
+	.order-form {
+		display: grid;
+		gap: 14px;
+	}
+
+	.order-form label {
+		display: grid;
+		gap: 6px;
+		color: #596c9e;
+		font-size: 12px;
+		font-weight: 600;
+	}
+
+	.order-form input,
+	.order-form textarea {
+		width: 100%;
+		padding: 10px;
+		border: 1px solid #dfe2eb;
+		border-radius: 8px;
+		color: #16214d;
+		font: inherit;
+		font-size: 12px;
+	}
+
+	.order-form textarea {
+		resize: vertical;
+	}
+
+	.order-form button {
+		width: fit-content;
+		padding: 10px 16px;
+		border: 0;
+		border-radius: 8px;
+		background: #16214d;
+		color: #fff;
+		font: inherit;
+		font-size: 12px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.form-success,
+	.form-error {
+		margin: 0 0 12px;
+		font-size: 12px;
+	}
+
+	.form-success {
+		color: #087f5b;
+	}
+
+	.form-error {
+		color: #b42318;
+	}
+
+	/* Order cards, reference, status, and customer/staff metadata. */
+	.order-list {
+		display: grid;
+		gap: 12px;
+	}
+
+	.order-card {
+		display: block;
+		padding: 17px;
+		color: inherit;
+		text-decoration: none;
+		transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
+	}
+
+	.order-card:hover,
+	.order-card:focus-visible {
+		transform: translateY(-1px);
+		border-color: #cbd5ee;
+		box-shadow: 0 8px 20px rgba(17, 29, 76, 0.08);
+	}
+
+	.order-card:focus-visible {
+		outline: 3px solid #4774e5;
+		outline-offset: 2px;
+	}
+
+	.order-heading {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.order-title {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+	}
+
+	.order-summary {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		margin-top: 10px;
+		color: #596c9e;
+		font-size: 11px;
+	}
+
+	.order-reference {
+		color: #16214d;
+		font-weight: 700;
+	}
+
+	.status-badge {
+		padding: 4px 8px;
+		border-radius: 12px;
+		background: #f0f1f6;
+		color: #596c9e;
+		font-size: 10px;
+	}
+
+	.order-heading time {
+		flex: 0 0 auto;
+		color: #96a0b9;
+		font-size: 10px;
+	}
+
+	.order-description {
+		margin: 10px 0 14px;
+		color: #596c9e;
+		font-size: 12px;
+		line-height: 1.6;
+		white-space: pre-wrap;
+	}
+
+	.order-people {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 18px;
+		color: #8290b0;
+		font-size: 10px;
+	}
+
+	.empty-state {
+		padding: 20px;
+		color: #8290b0;
+		font-size: 12px;
+		text-align: center;
+	}
+
+	/* Collapse the desktop sidebar/content layout and stack controls on smaller screens. */
+	@media (max-width: 900px) {
+		.dashboard-shell {
+			display: block;
+		}
+
+		.main-content {
+			width: 100%;
+			padding: 20px;
+		}
+	}
+
+	@media (max-width: 620px) {
+		.main-content {
+			padding: 18px 14px;
+		}
+
+		.welcome-panel {
+			min-height: 132px;
+			padding: 20px;
+		}
+
+		.section-heading,
+		.order-heading {
+			align-items: flex-start;
+			flex-direction: column;
+		}
+
+		.order-filter {
+			align-items: stretch;
+			flex-direction: column;
+		}
+	}
+</style>

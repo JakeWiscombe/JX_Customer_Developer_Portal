@@ -9,13 +9,36 @@ import { MongoClient, ObjectId } from 'mongodb';
 
 // Load API credentials, database connection, and service URLs from the Express app's .env file.
 dotenv.config({
-    path: fileURLToPath(new URL('./.env', import.meta.url))
+	path: fileURLToPath(new URL('./.env', import.meta.url))
 });
 
 const app = express();
+
+if (process.env.NODE_ENV === 'production') {
+	app.set('trust proxy', 1);
+}
+
+let appReady = false;
+let startupFailed = false;
+
+// Listen immediately for Hostinger, but do not serve routes until startup finishes.
+app.use((req, res, next) => {
+	if (!appReady) {
+		res.setHeader('Retry-After', '5');
+		res.setHeader('Cache-Control', 'no-store');
+		return res.status(503).send(
+			startupFailed
+				? 'JX Portal is temporarily unavailable.'
+				: 'JX Portal is starting up. Please refresh shortly.'
+		);
+	}
+
+	next();
+});
 const port = Number(process.env.PORT || 3000);
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const svelteOrigin = process.env.SVELTE_REDIRECT_URI || 'http://localhost:3000';
+const secureSessionCookie = (process.env.ORIGIN || svelteOrigin).startsWith('https://');
 const mongoUri = process.env.MONGODB_URI;
 const orderCurrency = 'GBP';
 
@@ -49,7 +72,7 @@ app.use(
 		cookie: {
 			httpOnly: true,
 			sameSite: 'lax',
-			secure: process.env.NODE_ENV === 'production',
+			secure: secureSessionCookie,
 			domain: process.env.SESSION_COOKIE_DOMAIN || undefined,
 			maxAge: 7 * 24 * 60 * 60 * 1000
 		}
@@ -1311,6 +1334,101 @@ function getAvatarUrl(user) {
 	return `https://cdn.discordapp.com/embed/avatars/${(BigInt(user.id) >> 22n) % 6n}.png`;
 }
 
+// Preserve the original backend login page without overriding the SvelteKit homepage.
+app.get('/backend-status', (req, res) => {
+	const user = req.session.user;
+	const errorMessage = req.query.error
+		? escapeHtml(String(req.query.error).replaceAll('_', ' '))
+		: '';
+
+	const content = user
+		? `
+			<div class="profile">
+				<img src="${escapeHtml(getAvatarUrl(user))}" alt="${escapeHtml(user.username)} avatar">
+				<div>
+					<span class="label">Logged in as</span>
+					<strong>${escapeHtml(user.username)}</strong>
+				</div>
+			</div>
+			<form action="/logout" method="POST">
+				<button class="logout" type="submit">Log out</button>
+			</form>
+		`
+		: '<a class="login" href="/login">Login with Discord</a>';
+
+	res.type('html').send(`
+		<!doctype html>
+		<html lang="en">
+			<head>
+				<meta charset="UTF-8">
+				<meta name="viewport" content="width=device-width, initial-scale=1.0">
+				<title>Discord Login</title>
+				<style>
+					* { box-sizing: border-box; }
+					body {
+						margin: 0;
+						min-height: 100vh;
+						display: grid;
+						place-items: center;
+						background: #313338;
+						color: #f2f3f5;
+						font-family: system-ui, sans-serif;
+					}
+					main {
+						width: min(420px, calc(100% - 32px));
+						padding: 32px;
+						border-radius: 16px;
+						background: #2b2d31;
+						text-align: center;
+						box-shadow: 0 12px 32px rgb(0 0 0 / 25%);
+					}
+					h1 { margin: 0 0 24px; }
+					.profile {
+						display: flex;
+						align-items: center;
+						justify-content: center;
+						gap: 14px;
+						margin-bottom: 20px;
+					}
+					.profile img {
+						width: 64px;
+						height: 64px;
+						border-radius: 50%;
+					}
+					.profile div {
+						display: flex;
+						flex-direction: column;
+						align-items: flex-start;
+					}
+					.label { color: #b5bac1; font-size: 13px; }
+					strong { font-size: 20px; }
+					.login, .logout {
+						display: inline-block;
+						border: 0;
+						border-radius: 8px;
+						padding: 12px 18px;
+						color: white;
+						font: inherit;
+						font-weight: 700;
+						text-decoration: none;
+						cursor: pointer;
+					}
+					.login { background: #5865f2; }
+					.logout { background: #4e5058; }
+					.error { color: #ffaaa5; }
+				</style>
+			</head>
+			<body>
+				<main>
+					<h1>Discord Login</h1>
+					${errorMessage ? `<p class="error">${errorMessage}</p>` : ''}
+					${content}
+				</main>
+			</body>
+		</html>
+	`);
+});
+
 // Start Discord OAuth and save a random state value for callback verification.
 app.get('/login', (req, res) => {
 	try {
@@ -1411,69 +1529,83 @@ app.post('/logout', (req, res) => {
 			return res.sendStatus(500);
 		}
 
-		res.clearCookie('connect.sid', { path: '/' });
+		res.clearCookie('connect.sid', {
+			path: '/',
+			domain: process.env.SESSION_COOKIE_DOMAIN || undefined,
+			secure: secureSessionCookie,
+			sameSite: 'lax',
+			httpOnly: true
+		});
 		res.sendStatus(204);
 	});
 });
 
-// Connect before listening so no API route can run before its MongoDB collections and indexes exist.
-await mongoClient.connect();
-usersCollection = mongoClient.db('Users').collection('users');
-await usersCollection.createIndex({ discordId: 1 }, { unique: true });
-await usersCollection.updateOne(
-	{ discordId: initialManager.discordId },
-	{
-		$setOnInsert: {
-			...initialManager,
-			roles: { management: true, development: false, customerService: false },
-			createdAt: new Date(),
-			createdBy: 'bootstrap'
-		}
-	},
-	{ upsert: true }
-);
-ordersCollection = mongoClient.db('orders').collection('orders');
-orderCountersCollection = mongoClient.db('orders').collection('counters');
-await ordersCollection.createIndex({ assignedTo: 1, createdAt: -1 });
-await ordersCollection.createIndex({ customerId: 1, createdAt: -1 });
-await ordersCollection.createIndex({ referenceNumber: 1 }, { unique: true, sparse: true });
-
-// Advance the counter past existing references and assign references to legacy orders before serving requests.
-const latestReferencedOrder = await ordersCollection
-	.find({ referenceNumber: { $type: 'number' } })
-	.sort({ referenceNumber: -1 })
-	.limit(1)
-	.next();
-await orderCountersCollection.updateOne(
-	{ _id: 'orders' },
-	{ $max: { sequence: latestReferencedOrder?.referenceNumber ?? 0 } },
-	{ upsert: true }
-);
-
-const ordersWithoutReferences = ordersCollection
-	.find({ referenceNumber: { $exists: false } })
-	.sort({ createdAt: 1, _id: 1 });
-
-for await (const order of ordersWithoutReferences) {
-	const referenceNumber = await nextOrderReferenceNumber();
-	await ordersCollection.updateOne(
-		{ _id: order._id, referenceNumber: { $exists: false } },
-		{ $set: { referenceNumber } }
+// Initialise database collections and SvelteKit after the listener is running.
+// The readiness middleware above prevents requests from reaching uninitialised routes.
+async function initialiseApp() {
+	console.log('Connecting to MongoDB...');
+	await mongoClient.connect();
+	console.log('MongoDB connected successfully');
+	usersCollection = mongoClient.db('Users').collection('users');
+	await usersCollection.createIndex({ discordId: 1 }, { unique: true });
+	await usersCollection.updateOne(
+		{ discordId: initialManager.discordId },
+		{
+			$setOnInsert: {
+				...initialManager,
+				roles: { management: true, development: false, customerService: false },
+				createdAt: new Date(),
+				createdBy: 'bootstrap'
+			}
+		},
+		{ upsert: true }
 	);
+	ordersCollection = mongoClient.db('orders').collection('orders');
+	orderCountersCollection = mongoClient.db('orders').collection('counters');
+	await ordersCollection.createIndex({ assignedTo: 1, createdAt: -1 });
+	await ordersCollection.createIndex({ customerId: 1, createdAt: -1 });
+	await ordersCollection.createIndex({ referenceNumber: 1 }, { unique: true, sparse: true });
+
+	// Advance the counter past existing references and assign references to legacy orders before serving requests.
+	const latestReferencedOrder = await ordersCollection
+		.find({ referenceNumber: { $type: 'number' } })
+		.sort({ referenceNumber: -1 })
+		.limit(1)
+		.next();
+	await orderCountersCollection.updateOne(
+		{ _id: 'orders' },
+		{ $max: { sequence: latestReferencedOrder?.referenceNumber ?? 0 } },
+		{ upsert: true }
+	);
+
+	const ordersWithoutReferences = ordersCollection
+		.find({ referenceNumber: { $exists: false } })
+		.sort({ createdAt: 1, _id: 1 });
+
+	for await (const order of ordersWithoutReferences) {
+		const referenceNumber = await nextOrderReferenceNumber();
+		await ordersCollection.updateOne(
+			{ _id: order._id, referenceNumber: { $exists: false } },
+			{ $set: { referenceNumber } }
+		);
+	}
+
+	console.log('MongoDB initialisation completed');
+	console.log('Loading SvelteKit frontend...');
+	const { handler } = await import('../sveltekit/build/handler.js');
+	app.use(handler);
+	console.log('SvelteKit frontend loaded successfully');
+
+	appReady = true;
+	console.log('JX Portal is ready');
 }
 
-
-
-
-
-const { handler } = await import(
-    '../sveltekit/build/handler.js'
-);
-
-app.use(handler);
-
-console.log('SvelteKit frontend loaded successfully');
-
+// Start listening before any database or frontend initialisation awaits.
 app.listen(port, '0.0.0.0', () => {
-    console.log(`JX Portal running on port ${port}`);
+	console.log(`JX Portal listening on port ${port}`);
+
+	initialiseApp().catch((error) => {
+		startupFailed = true;
+		console.error('Application initialisation failed:', error);
+	});
 });

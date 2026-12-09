@@ -1,7 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { expressApiUrl } from '../../../lib/server/api.js';
 
-const runtime = /** @type {typeof globalThis & { process?: { env?: { EXPRESS_API_URL?: string } } }} */ (globalThis);
-const expressApiUrl = (runtime.process?.env?.EXPRESS_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
 const orderStatuses = ['Queued', 'In Progress', 'Testing', 'Awaiting Review', 'Completed'];
 
 /** @typedef {{ discordId: string, username: string, roles?: { development?: boolean } }} DeveloperAccount */
@@ -9,7 +8,7 @@ const orderStatuses = ['Queued', 'In Progress', 'Testing', 'Awaiting Review', 'C
 export async function load({ fetch, request, url }) {
 	const cookie = request.headers.get('cookie');
 	const headers = cookie ? { cookie } : undefined;
-	const sessionResponse = await fetch(`${expressApiUrl}/api/me`, { headers });
+	const sessionResponse = await globalThis.fetch(`${expressApiUrl}/api/me`, { headers });
 
 	if (!sessionResponse.ok) {
 		error(502, `Could not load the Discord session (status ${sessionResponse.status}).`);
@@ -17,7 +16,7 @@ export async function load({ fetch, request, url }) {
 
 	const { user } = await sessionResponse.json();
 	if (!user) {
-		redirect(302, `${expressApiUrl}/login`);
+		redirect(302, '/login');
 	}
 
 	const isManagement = user.roles?.management === true;
@@ -27,7 +26,7 @@ export async function load({ fetch, request, url }) {
 	let selectedStatus = 'all';
 
 	if (isManagement) {
-		const usersResponse = await fetch(`${expressApiUrl}/api/users`, { headers });
+		const usersResponse = await globalThis.fetch(`${expressApiUrl}/api/users`, { headers });
 		if (!usersResponse.ok) {
 			error(502, `Could not load staff accounts (status ${usersResponse.status}).`);
 		}
@@ -56,7 +55,7 @@ export async function load({ fetch, request, url }) {
 		ordersUrl.searchParams.set('status', selectedStatus);
 	}
 
-	const ordersResponse = await fetch(ordersUrl, { headers });
+	const ordersResponse = await globalThis.fetch(ordersUrl, { headers });
 	if (!ordersResponse.ok) {
 		error(502, `Could not load orders (status ${ordersResponse.status}).`);
 	}
@@ -73,7 +72,7 @@ export async function load({ fetch, request, url }) {
  */
 async function sendOrderRequest(event, path, method, values) {
 	const cookie = event.request.headers.get('cookie');
-	const response = await event.fetch(`${expressApiUrl}${path}`, {
+	const response = await globalThis.fetch(`${expressApiUrl}${path}`, {
 		method,
 		headers: {
 			...(cookie ? { cookie } : {}),

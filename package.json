@@ -1,0 +1,17 @@
+{
+    "name": "jx-customer-developer-portal",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "main": "express/server.js",
+    "workspaces": [
+        "express",
+        "sveltekit"
+    ],
+    "scripts": {
+        "build": "npm run build --workspace=sveltekit",
+        "start": "node express/server.js",
+        "dev:frontend": "npm run dev --workspace=sveltekit",
+        "dev:backend": "npm run dev --workspace=express"
+    }
+}

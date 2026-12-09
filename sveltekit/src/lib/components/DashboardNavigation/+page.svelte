@@ -9,7 +9,7 @@
 	// Destroy the authenticated session through Express, then return to the public site.
 	async function logout() {
 		try {
-			const response = await fetch('http://localhost:3000/logout', {
+			const response = await fetch('/logout', {
 				method: 'POST',
 				credentials: 'include'
 			});

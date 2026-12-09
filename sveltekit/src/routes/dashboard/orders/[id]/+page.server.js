@@ -1,7 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-
-const runtime = /** @type {typeof globalThis & { process?: { env?: { EXPRESS_API_URL?: string } } }} */ (globalThis);
-const expressApiUrl = (runtime.process?.env?.EXPRESS_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
+import { expressApiUrl } from '../../../../lib/server/api.js';
 
 /** @typedef {{ discordId: string, username: string, roles?: { development?: boolean } }} DeveloperAccount */
 
@@ -20,7 +18,7 @@ export async function load({ fetch, request, params, url }) {
 
 	// Redirect anonymous visitors to Express, which starts Discord OAuth and creates the session.
 	if (!user) {
-		redirect(302, `${expressApiUrl}/login`);
+		redirect(302, '/login');
 	}
 
 	let paymentError = null;
@@ -144,7 +142,7 @@ export async function load({ fetch, request, params, url }) {
  */
 async function updateOrder(event, values, successMessage) {
 	const cookie = event.request.headers.get('cookie');
-	const response = await event.fetch(
+	const response = await globalThis.fetch(
 		`${expressApiUrl}/api/orders/${encodeURIComponent(event.params.id)}`,
 		{
 			method: 'PATCH',
@@ -175,7 +173,7 @@ export const actions = {
 	// An update is allowed for assigned staff status changes or management edits; Express enforces the rule.
 	claimOrder: async (event) => {
 		const cookie = event.request.headers.get('cookie');
-		const response = await event.fetch(
+		const response = await globalThis.fetch(
 			`${expressApiUrl}/api/orders/${encodeURIComponent(event.params.id)}/claim`,
 			{
 				method: 'POST',
@@ -216,7 +214,7 @@ export const actions = {
 		const formData = await event.request.formData();
 		const provider = String(formData.get('provider') ?? '');
 		const cookie = event.request.headers.get('cookie');
-		const response = await event.fetch(
+		const response = await globalThis.fetch(
 			`${expressApiUrl}/api/orders/${encodeURIComponent(event.params.id)}/payment-links`,
 			{
 				method: 'POST',

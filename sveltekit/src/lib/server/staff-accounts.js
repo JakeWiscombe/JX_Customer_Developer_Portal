@@ -1,6 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
-
-const expressApiUrl = (process.env.EXPRESS_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
+import { expressApiUrl } from '../../lib/server/api.js';
 
 // Retrieve the staff directory from Express; Express checks management permission and reads MongoDB.
 /**
@@ -8,7 +7,7 @@ const expressApiUrl = (process.env.EXPRESS_API_URL || 'http://localhost:3000').r
  * @param {HeadersInit | undefined} headers
  */
 export async function loadStaffAccounts(fetchApi, headers) {
-	const response = await fetchApi(`${expressApiUrl}/api/users`, { headers });
+	const response = await globalThis.fetch(`${expressApiUrl}/api/users`, { headers });
 
 	if (!response.ok) {
 		error(502, `Could not load staff accounts (status ${response.status})`);
@@ -68,7 +67,7 @@ export async function createStaffAccountAction({ fetch, request }) {
  */
 async function submitStaffAccountChange(event, discordId, method, body, successMessage) {
 	const cookie = event.request.headers.get('cookie');
-	const response = await event.fetch(`${expressApiUrl}/api/users/${encodeURIComponent(discordId)}`, {
+	const response = await globalThis.fetch(`${expressApiUrl}/api/users/${encodeURIComponent(discordId)}`, {
 		method,
 		headers: {
 			...(cookie ? { cookie } : {}),

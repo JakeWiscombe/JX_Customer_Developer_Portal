@@ -8,7 +8,7 @@
 	// Ask Express for the current Discord session on mount so the login/dashboard link matches auth state.
 	onMount(async () => {
 		try {
-			const response = await fetch('http://localhost:3000/api/me', {
+			const response = await fetch('/api/me', {
 				credentials: 'include'
 			});
 
@@ -26,7 +26,7 @@
 	// Express clears its server-side session; navigating home refreshes the public navigation state.
 	async function logout() {
 		try {
-			const response = await fetch('http://localhost:3000/logout', {
+			const response = await fetch('/logout', {
 				method: 'POST',
 				credentials: 'include'
 			});

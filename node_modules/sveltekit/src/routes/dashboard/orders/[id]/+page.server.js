@@ -237,6 +237,32 @@ export const actions = {
 		}
 
 		const { paymentLink } = await response.json();
-		return { success: `${provider} payment link generated.`, paymentLink };
+		const allowedOrigins =
+			paymentLink?.provider === 'stripe'
+				? ['https://checkout.stripe.com']
+				: paymentLink?.provider === 'paypal'
+					? ['https://www.paypal.com', 'https://www.sandbox.paypal.com']
+					: [];
+
+		if (
+			!allowedOrigins.length ||
+			paymentLink.provider !== provider ||
+			typeof paymentLink.url !== 'string'
+		) {
+			return fail(502, { error: 'The payment provider returned an invalid checkout link.' });
+		}
+
+		let checkoutUrl;
+		try {
+			checkoutUrl = new URL(paymentLink.url);
+		} catch {
+			return fail(502, { error: 'The payment provider returned an invalid checkout URL.' });
+		}
+
+		if (checkoutUrl.protocol !== 'https:' || !allowedOrigins.includes(checkoutUrl.origin)) {
+			return fail(502, { error: 'The payment provider returned an unexpected checkout URL.' });
+		}
+
+		redirect(303, checkoutUrl, { external: allowedOrigins });
 	}
 };

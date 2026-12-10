@@ -99,6 +99,10 @@
 		--secondary-hover-color: #3a3b40;
 	}
 
+	:global(a) {
+		text-decoration: none;
+ 	}
+
 	.menu-toggle {
 		display: none;
 	}

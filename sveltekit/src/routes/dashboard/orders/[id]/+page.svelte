@@ -99,17 +99,11 @@
 			<section class="payment-card" aria-labelledby="order-payment-title">
 				<h2 id="order-payment-title">Make a payment</h2>
 				<p>Pay {formatCurrency(data.order.amountMinor, data.order.currency)} securely with Stripe or PayPal.</p>
-				{#if data.canCreatePaymentLink && !data.order.latestPaymentLink}
+				{#if data.canCreatePaymentLink}
 					<form method="POST" action="?/createPaymentLink" class="payment-actions">
-						<button type="submit" name="provider" value="stripe">Generate Stripe payment link</button>
-						<button type="submit" name="provider" value="paypal">Generate PayPal payment link</button>
+						<button type="submit" name="provider" value="stripe">Pay via Stripe</button>
+						<button type="submit" name="provider" value="paypal">Pay via PayPal</button>
 					</form>
-				{/if}
-				{#if form?.paymentLink || data.order.latestPaymentLink}
-					{@const paymentLink = form?.paymentLink ?? data.order.latestPaymentLink}
-					<a class="payment-link" href={paymentLink.url} target="_blank" rel="noreferrer">
-						Continue to {paymentLink.provider === 'stripe' ? 'Stripe' : 'PayPal'} checkout
-					</a>
 				{/if}
 			</section>
 		{/if}
@@ -233,20 +227,25 @@
 
 <style>
 	/* Dashboard frame, main column, and order heading. */
-	:global(*) {
+	.dashboard-shell, :global(*) {
 		box-sizing: border-box;
+		text-decoration: none;
 	}
 
 	:global(body) {
 		margin: 0;
-		font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-		color: #16214d;
 	}
+
+	:global(a) {
+		text-decoration: none;
+ 	}
 
 	.dashboard-shell {
 		display: flex;
 		min-height: 100vh;
 		background: #f0f1f6;
+		font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		color: #16214d;
 	}
 
 	.main-content {
@@ -394,8 +393,7 @@
 		gap: 10px;
 	}
 
-	.payment-actions button,
-	.payment-link {
+	.payment-actions button {
 		display: inline-flex;
 		width: fit-content;
 		align-items: center;
@@ -413,11 +411,6 @@
 
 	.payment-actions button:last-child {
 		background: #4774e5;
-	}
-
-	.payment-link {
-		margin-top: 14px;
-		background: #087f5b;
 	}
 
 	.payment-notice {

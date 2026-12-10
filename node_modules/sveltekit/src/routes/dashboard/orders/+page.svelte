@@ -186,7 +186,10 @@
 			{:else}
 				<div class="order-list">
 					{#each data.orders as order (order.id)}
-						<a class="order-card" href={`/dashboard/orders/${order.id}`}>
+						<a
+							class="order-card"
+							href={`/dashboard/orders/${order.id}`}
+						>
 							<div class="order-heading">
 								<div class="order-title">
 									<strong class="order-reference">{order.reference} - {order.title}</strong>
@@ -230,7 +233,6 @@
 	}
 
 	:global(a) {
-		color: inherit;
 		text-decoration: none;
  	}
 
@@ -303,7 +305,6 @@
 	}
 
 	.order-create-panel {
-		margin-top: 24px;
 		padding: 22px;
 		border: 1px solid #dfe2eb;
 		border-radius: 17px;
@@ -323,7 +324,7 @@
 		margin: 0;
 		color: #16214d;
 		font-size: 17px;
-		font-weight: 700;
+		font-weight: 600;
 		letter-spacing: -0.3px;
 	}
 
@@ -368,7 +369,6 @@
 		border-radius: 8px;
 		background: #fff;
 		color: #16214d;
-		font: inherit;
 		font-size: 12px;
 		font-weight: 400;
 	}
@@ -394,7 +394,6 @@
 		border-radius: 8px;
 		background: #16214d;
 		color: #fff;
-		font: inherit;
 		font-size: 12px;
 		font-weight: 600;
 		cursor: pointer;
@@ -458,7 +457,6 @@
 		border-radius: 8px;
 		background: #fff;
 		color: #16214d;
-		font: inherit;
 		font-weight: 400;
 	}
 
@@ -476,7 +474,6 @@
 		border-radius: 8px;
 		background: #16214d;
 		color: #fff;
-		font: inherit;
 		font-weight: 600;
 		cursor: pointer;
 		transition: background 0.18s, transform 0.18s;
@@ -527,7 +524,7 @@
 		overflow-wrap: anywhere;
 		color: #16214d;
 		font-size: 14px;
-		font-weight: 700;
+		font-weight: 600;
 	}
 
 	.status-badge {

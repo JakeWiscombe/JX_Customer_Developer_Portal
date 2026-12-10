@@ -37,8 +37,13 @@ app.use((req, res, next) => {
 });
 const port = Number(process.env.PORT || 3000);
 const directory = path.dirname(fileURLToPath(import.meta.url));
-const svelteOrigin = process.env.SVELTE_REDIRECT_URI || 'http://localhost:3000';
-const secureSessionCookie = (process.env.ORIGIN || svelteOrigin).startsWith('https://');
+const svelteOrigin = process.env.SVELTE_REDIRECT_URI || `http://localhost:${port}`;
+const defaultAppOrigin =
+	process.env.NODE_ENV === 'production' ? svelteOrigin : `http://localhost:${port}`;
+const appOrigin = new URL(process.env.ORIGIN || defaultAppOrigin).origin;
+// adapter-node otherwise assumes HTTPS when it cannot infer a forwarded protocol.
+process.env.ORIGIN = appOrigin;
+const secureSessionCookie = appOrigin.startsWith('https://');
 const mongoUri = process.env.MONGODB_URI;
 const orderCurrency = 'GBP';
 
@@ -541,8 +546,7 @@ app.get('/api/orders/:orderId', async (req, res) => {
 	res.json({ order: serializeOrder(order) });
 });
 
-// Checkout creation connects an authorized dashboard request to Stripe Checkout or PayPal Orders.
-// The pending payment is reserved in MongoDB first, preventing multiple active provider checkouts.
+// Checkout creation permits one active checkout per provider while preventing duplicates for that provider.
 app.post('/api/orders/:orderId/payment-links', async (req, res) => {
 	const user = req.session.user;
 
@@ -586,13 +590,20 @@ app.post('/api/orders/:orderId/payment-links', async (req, res) => {
 		currency: order.currency ?? orderCurrency,
 		createdAt: new Date()
 	};
-	// Reserve the order atomically before contacting a provider; a second concurrent request cannot issue another active link.
+	// Reserve the provider atomically so concurrent requests cannot create duplicate links for it.
 	const reservation = await ordersCollection.updateOne(
 		{
 			_id: order._id,
 			amountMinor: order.amountMinor,
 			paymentStatus: { $ne: 'paid' },
-			payments: { $not: { $elemMatch: { status: { $in: ['creating', 'pending'] } } } }
+			payments: {
+				$not: {
+					$elemMatch: {
+						provider,
+						status: { $in: ['creating', 'pending'] }
+					}
+				}
+			}
 		},
 		{ $push: { payments: paymentRecord } }
 	);
@@ -600,18 +611,25 @@ app.post('/api/orders/:orderId/payment-links', async (req, res) => {
 	if (reservation.modifiedCount !== 1) {
 		const latestOrder = await ordersCollection.findOne({ _id: order._id });
 		const activePayment = latestOrder?.payments?.find((item) =>
-			item.status === 'creating' || item.status === 'pending'
+			item.provider === provider && (item.status === 'creating' || item.status === 'pending')
 		);
 
-		// Reuse a completed link for the same provider; do not silently replace another provider's active checkout.
-		if (activePayment?.provider === provider && activePayment.status === 'pending') {
+		if (activePayment?.status === 'pending') {
 			return res.json({ paymentLink: { provider, url: activePayment.url } });
 		}
 
-		if (activePayment) {
+		if (activePayment?.status === 'creating') {
 			return res.status(409).json({
-				error: `An active ${activePayment.provider} payment link already exists for this order.`
+				error: `A ${provider} checkout is already being created for this order. Try again shortly.`
 			});
+		}
+
+		if (latestOrder?.paymentStatus === 'paid') {
+			return res.status(409).json({ error: 'This order has already been paid.' });
+		}
+
+		if (latestOrder?.amountMinor !== order.amountMinor) {
+			return res.status(409).json({ error: 'The order total changed while the checkout was being created. Try again.' });
 		}
 
 		return res.status(409).json({ error: 'The order changed while its payment link was being created. Try again.' });
@@ -1590,22 +1608,29 @@ async function initialiseApp() {
 		);
 	}
 
-	console.log('MongoDB initialisation completed');
-	console.log('Loading SvelteKit frontend...');
-	const { handler } = await import('../sveltekit/build/handler.js');
-	app.use(handler);
-	console.log('SvelteKit frontend loaded successfully');
+    console.log('MongoDB initialisation completed');
 
-	appReady = true;
-	console.log('JX Portal is ready');
+    if (!process.argv.includes('--dev')) {
+        console.log('Loading SvelteKit frontend...');
+
+        const { handler } = await import('../sveltekit/build/handler.js');
+        app.use(handler);
+
+        console.log('SvelteKit frontend loaded successfully');
+    } else {
+        console.log('Development mode: using Vite frontend');
+    }
+
+    appReady = true;
+    console.log('JX Portal is ready');
 }
 
 // Start listening before any database or frontend initialisation awaits.
 app.listen(port, '0.0.0.0', () => {
-	console.log(`JX Portal listening on port ${port}`);
+    console.log(`JX Portal listening on port ${port}`);
 
-	initialiseApp().catch((error) => {
-		startupFailed = true;
-		console.error('Application initialisation failed:', error);
-	});
+    initialiseApp().catch((error) => {
+        startupFailed = true;
+        console.error('Application initialisation failed:', error);
+    });
 });

@@ -1,7 +1,7 @@
 <script>
 	import DashboardNavigation from '#lib/components/DashboardNavigation/+page.svelte';
 
-	let { data, form } = $props();
+	let { data, form, order } = $props();
 	const statuses = ['Queued', 'In Progress', 'Testing', 'Awaiting Review', 'Completed'];
 
 	// Converts the API's integer pence value into a localized GBP display; null means management has not priced the order yet.
@@ -194,6 +194,7 @@
 								<div class="order-title">
 									<strong class="order-reference">{order.reference} - {order.title}</strong>
 									<span class="status-badge">{order.status}</span>
+									<span class="status-badge">{order.paymentStatus === 'paid' ? 'Paid' : 'Unpaid'}</span>
 								</div>
 								<time datetime={order.createdAt}>{order.createdAt.slice(0, 10)}</time>
 							</div>

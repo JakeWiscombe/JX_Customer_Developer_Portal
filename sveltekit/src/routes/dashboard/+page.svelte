@@ -34,7 +34,7 @@
 			<p>Here's an overview of your JX account.</p>
 		</header>
 
-        <div class="card-section" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 25px; justify-content: center; flex: 2 1;">
+        <div class="card-section">
             {#each cards as card}
                 <Card
                     title={card.title}
@@ -88,7 +88,6 @@
 	}
 
 	:global(a) {
-		color: inherit;
 		text-decoration: none;
 	}
 
@@ -158,6 +157,15 @@
 
 	footer span {
 		padding: 0 5px;
+	}
+
+	.card-section {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+		gap: 25px;
+		justify-content: center;
+		align-content: start;
+		align-items: start;
 	}
 
 	/* Reflow the dashboard cards and permission summary for tablet and mobile widths. */

@@ -1,7 +1,7 @@
 <script>
 	import DashboardNavigation from '#lib/components/DashboardNavigation/+page.svelte';
 
-	let { data, form, order } = $props();
+	let { data, form } = $props();
 	const statuses = ['Queued', 'In Progress', 'Testing', 'Awaiting Review', 'Completed'];
 
 	// Converts the API's integer pence value into a localized GBP display; null means management has not priced the order yet.
@@ -244,11 +244,8 @@
 	}
 
 	.page-content {
-		flex: 1;
-		min-width: 0;
-		max-width: 1440px;
-		margin: 0 auto;
-		padding: 28px 32px 24px;
+		width: 100%;
+		padding: 2.5rem;
 	}
 
 	.order-card,

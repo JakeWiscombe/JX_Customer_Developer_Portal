@@ -24,12 +24,29 @@ h1 {
     letter-spacing: -1.5px;
 }
 
+.welcome-panel {
+    min-height: 144px;
+    padding: 25px;
+    border: 1px solid #dfe2eb;
+    border-radius: 17px;
+    background: linear-gradient(115deg, #fff 0%, #f5f6fa 100%);
+    box-shadow: 0 2px 4px rgba(17, 29, 76, 0.025);
+}
 
 /* Reduce outer spacing so the content remains usable on tablet and mobile widths. */
 @media (max-width: 1024px) {
-        .page-content {
-            display: flex;
-            flex-direction: column;
-            padding: 1.5rem;
-        }
+    .page-content {
+        display: flex;
+        flex-direction: column;
+        padding: 1.5rem;
     }
+}
+
+@media (max-width: 900px) {
+    .page-content {
+        display: flex;
+        flex-direction: column;
+        padding: 1.5rem;
+        gap: 25px;
+    }
+}

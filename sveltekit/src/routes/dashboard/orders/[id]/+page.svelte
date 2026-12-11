@@ -26,7 +26,7 @@
 	<!-- Shared sidebar beside the main order detail column. -->
 	<DashboardNavigation />
 
-	<main class="main-content">
+	<main class="page-content">
 		<a class="back-link" href="/dashboard/orders">‹ Back to orders</a>
 
 		<!-- Order identity and current stage. -->
@@ -248,10 +248,9 @@
 		color: #16214d;
 	}
 
-	.main-content {
-		width: min(100% - 224px, 1440px);
-		margin: 0 auto;
-		padding: 28px 32px 24px;
+	.page-content {
+		width: 100%;
+		padding: 2.5rem;
 	}
 
 	.back-link {

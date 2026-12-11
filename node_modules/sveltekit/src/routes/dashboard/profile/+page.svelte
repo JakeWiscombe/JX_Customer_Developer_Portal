@@ -13,7 +13,7 @@
 	<!-- Shared account navigation; the profile content sits in the adjacent main column. -->
 	<DashboardNavigation />
 
-	<main class="main-content">
+	<main class="page-content">
 		<!-- Static page heading for the account profile and database-controlled permissions. -->
 		<header class="welcome-panel">
 			<div class="eyebrow"><span class="sparkle">✦</span> Account</div>
@@ -78,10 +78,9 @@
 		background: #f0f1f6;
 	}
 
-	.main-content {
-		width: min(100% - 224px, 1440px);
-		margin: 0 auto;
-		padding: 28px 32px 24px;
+	.page-content {
+		width: 100%;
+		padding: 2.5rem;
 	}
 
 	.welcome-panel,
@@ -98,6 +97,7 @@
 	.welcome-panel h1 {
 		margin: 10px 0 3px;
 		font-size: clamp(25px, 3vw, 34px);
+		font-weight: 500;
 		letter-spacing: -1.5px;
 	}
 
@@ -114,8 +114,21 @@
 	}
 
 	.eyebrow {
+		display: flex;
+		width: fit-content;
+		align-items: center;
+		gap: 7px;
+		padding: 5px 10px;
+		border: 1px solid #d8dce8;
+		border-radius: 20px;
+		background: #f5f6fa;
 		color: #667397;
-		font-size: 11px;
+		font-size: 10px;
+	}
+
+	.sparkle {
+		color: #5977c7;
+		font-size: 13px;
 	}
 
 	.staff-panel,

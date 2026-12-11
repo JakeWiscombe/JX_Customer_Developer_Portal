@@ -30,7 +30,7 @@
         <!-- Personalized summary from the authenticated user returned by the page server load. -->
 		<header class="welcome-panel">
 			<div class="eyebrow"><span class="sparkle">✦</span> Welcome back</div>
-            <h1>Good morning, <span>{data.user.username}</span></h1>
+            <h1>Welcome back, <span>{data.user.username}</span></h1>
 			<p>Here's an overview of your JX account.</p>
 		</header>
 
@@ -98,18 +98,8 @@
 	}
 
 	.page-content {
-		width: min(100% - 224px, 1440px);
-		margin: 0 auto;
-		padding: 28px 32px 24px;
-	}
-
-	.welcome-panel {
-		min-height: 144px;
-		padding: 25px;
-		border: 1px solid #dfe2eb;
-		border-radius: 17px;
-		background: linear-gradient(115deg, #fff 0%, #f5f6fa 100%);
-		box-shadow: 0 2px 4px rgba(17, 29, 76, 0.025);
+		width: 100%;
+		padding: 2.5rem;
 	}
 
 	/* Section headings, permission summary, and shortcut card grid. */
@@ -177,22 +167,6 @@
 		.page-content {
 			width: 100%;
 			padding: 22px;
-		}
-	}
-
-	@media (max-width: 620px) {
-		.dashboard-shell {
-			display: block;
-		}
-
-		.page-content {
-			width: 100%;
-			padding: 18px 14px;
-		}
-
-		.welcome-panel {
-			min-height: 132px;
-			padding: 20px;
 		}
 	}
 </style>

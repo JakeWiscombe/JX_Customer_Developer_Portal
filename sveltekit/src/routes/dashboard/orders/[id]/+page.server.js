@@ -4,8 +4,7 @@ import { expressApiUrl } from '../../../../lib/server/api.js';
 /** @typedef {{ discordId: string, username: string, roles?: { development?: boolean } }} DeveloperAccount */
 
 // Load the order from Express and forward the user's session for access checks.
-// Provider return URLs are verified/captured through Express before refreshed order data is returned.
-export async function load({ fetch, request, params, url }) {
+export async function load({ fetch, request, params }) {
 	const cookie = request.headers.get('cookie');
 	const headers = cookie ? { cookie } : undefined;
 	const sessionResponse = await fetch(`${expressApiUrl}/api/me`, { headers });
@@ -19,69 +18,6 @@ export async function load({ fetch, request, params, url }) {
 	// Redirect anonymous visitors to Express, which starts Discord OAuth and creates the session.
 	if (!user) {
 		redirect(302, '/login');
-	}
-
-	let paymentError = null;
-	const paypalOrderId = url.searchParams.get('token');
-
-	// PayPal adds its order token to the return URL; Express captures it and checks the captured amount/currency.
-	if (url.searchParams.get('paypal') === 'return' && paypalOrderId) {
-		const captureResponse = await fetch(
-			`${expressApiUrl}/api/orders/${encodeURIComponent(params.id)}/payments/paypal/capture`,
-			{
-				method: 'POST',
-				headers: {
-					...(cookie ? { cookie } : {}),
-					'content-type': 'application/json'
-				},
-				body: JSON.stringify({ paypalOrderId })
-			}
-		);
-
-		if (!captureResponse.ok) {
-			const result = captureResponse.headers.get('content-type')?.includes('application/json')
-				? await captureResponse.json()
-				: null;
-			paymentError = result?.error ?? `Could not complete the PayPal payment (status ${captureResponse.status}).`;
-		} else {
-			const result = await captureResponse.json();
-
-			if (result.paid) {
-				redirect(303, url.pathname);
-			}
-		}
-	}
-
-	const stripeSessionId = url.searchParams.get('session_id');
-
-	// Stripe returns a Checkout Session ID; Express retrieves the session directly from Stripe before marking paid.
-	if (stripeSessionId) {
-		const confirmResponse = await fetch(
-			`${expressApiUrl}/api/orders/${encodeURIComponent(params.id)}/payments/stripe/confirm`,
-			{
-				method: 'POST',
-				headers: {
-					...(cookie ? { cookie } : {}),
-					'content-type': 'application/json'
-				},
-				body: JSON.stringify({ sessionId: stripeSessionId })
-			}
-		);
-
-		if (!confirmResponse.ok) {
-			const result = confirmResponse.headers.get('content-type')?.includes('application/json')
-				? await confirmResponse.json()
-				: null;
-			paymentError = result?.error ?? `Could not confirm the Stripe payment (status ${confirmResponse.status}).`;
-		} else {
-			const result = await confirmResponse.json();
-
-			if (result.paid) {
-				redirect(303, url.pathname);
-			}
-
-			paymentError ??= 'Stripe has not confirmed this payment yet. Refresh this page shortly.';
-		}
 	}
 
 	const orderResponse = await fetch(
@@ -117,8 +53,6 @@ export async function load({ fetch, request, params, url }) {
 		user,
 		order,
 		users,
-		paymentError,
-		paymentCancelled: url.searchParams.get('payment') === 'cancelled',
 		// These flags control which forms are rendered; Express repeats these checks on every write request.
 		canUpdateStatus:
 			user.roles?.management === true ||
@@ -127,9 +61,6 @@ export async function load({ fetch, request, params, url }) {
 			user.roles?.management !== true &&
 			user.roles?.development === true &&
 			!order.assignedTo,
-		canCreatePaymentLink:
-			user.roles?.management === true ||
-			(user.roles?.development !== true && order.customerId === user.id)
 	};
 }
 
@@ -210,59 +141,4 @@ export const actions = {
 			'Order details updated.'
 		);
 	},
-	createPaymentLink: async (event) => {
-		const formData = await event.request.formData();
-		const provider = String(formData.get('provider') ?? '');
-		const cookie = event.request.headers.get('cookie');
-		const response = await globalThis.fetch(
-			`${expressApiUrl}/api/orders/${encodeURIComponent(event.params.id)}/payment-links`,
-			{
-				method: 'POST',
-				headers: {
-					...(cookie ? { cookie } : {}),
-					'content-type': 'application/json'
-				},
-				body: JSON.stringify({ provider })
-			}
-		);
-
-		if (!response.ok) {
-			const result = response.headers.get('content-type')?.includes('application/json')
-				? await response.json()
-				: null;
-
-			return fail(response.status, {
-				error: result?.error ?? `Could not create the payment link (status ${response.status}).`
-			});
-		}
-
-		const { paymentLink } = await response.json();
-		const allowedOrigins =
-			paymentLink?.provider === 'stripe'
-				? ['https://checkout.stripe.com']
-				: paymentLink?.provider === 'paypal'
-					? ['https://www.paypal.com', 'https://www.sandbox.paypal.com']
-					: [];
-
-		if (
-			!allowedOrigins.length ||
-			paymentLink.provider !== provider ||
-			typeof paymentLink.url !== 'string'
-		) {
-			return fail(502, { error: 'The payment provider returned an invalid checkout link.' });
-		}
-
-		let checkoutUrl;
-		try {
-			checkoutUrl = new URL(paymentLink.url);
-		} catch {
-			return fail(502, { error: 'The payment provider returned an invalid checkout URL.' });
-		}
-
-		if (checkoutUrl.protocol !== 'https:' || !allowedOrigins.includes(checkoutUrl.origin)) {
-			return fail(502, { error: 'The payment provider returned an unexpected checkout URL.' });
-		}
-
-		redirect(303, checkoutUrl, { external: allowedOrigins });
-	}
 };

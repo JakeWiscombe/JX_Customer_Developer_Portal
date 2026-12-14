@@ -24,7 +24,7 @@
 		},
 		{
 			text: 'Your custom orders, made simple.',
-			description: 'View progress, payment options and completed files directly from your customer portal.',
+			description: 'View progress and completed files directly from your customer portal.',
 			image: slide2Image
 		},
 		{

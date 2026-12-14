@@ -77,7 +77,6 @@ const orderApi = createOrderApi({
 	collections: orderCollections,
 	hasManagementPermission,
 	hasDevelopmentPermission,
-	svelteOrigin,
 	orderCurrency,
 	orderStatuses: ORDER_STATUSES
 });
@@ -119,8 +118,6 @@ app.use((req, res, next) => {
 
 	next();
 });
-
-orderApi.registerStripeWebhook(app, express);
 
 app.use('/api', express.json({ limit: '16kb' }));
 

@@ -1,5 +1,4 @@
 import { ObjectId } from 'mongodb';
-import { createPaymentApi } from './payments.js';
 
 // -------------------------
 // ORDER API FACTORY
@@ -8,25 +7,9 @@ export function createOrderApi({
 	collections,
 	hasManagementPermission,
 	hasDevelopmentPermission,
-	svelteOrigin,
 	orderCurrency,
 	orderStatuses
 }) {
-	const paymentApi = createPaymentApi({
-		collections,
-		hasManagementPermission,
-		canViewOrder,
-		findOrderById,
-		getOrderReference,
-		parseAmountToMinorUnits,
-		svelteOrigin,
-		orderCurrency
-	});
-
-	function registerStripeWebhook(app, express) {
-		paymentApi.registerStripeWebhook(app, express);
-	}
-
 	function registerRoutes(app) {
 		// -------------------------
 		// LOAD ORDER LIST
@@ -99,8 +82,6 @@ export function createOrderApi({
 							referenceNumber: 1,
 							amountMinor: 1,
 							currency: 1,
-							paymentStatus: 1,
-							paidAmountMinor: 1,
 							files: 1
 						}
 					}
@@ -181,7 +162,7 @@ export function createOrderApi({
 				assigneeUsername = assignee.username;
 			}
 
-			// Allocate the reference atomically, then persist an initially unpaid order and empty file/payment lists.
+			// Allocate the reference atomically, then persist the order and its empty file list.
 			const referenceNumber = await nextOrderReferenceNumber();
 			const order = {
 				referenceNumber,
@@ -195,10 +176,7 @@ export function createOrderApi({
 				status: orderStatuses[0],
 				amountMinor,
 				currency: orderCurrency,
-				paymentStatus: 'unpaid',
-				paidAmountMinor: 0,
 				files: [],
-				payments: [],
 				createdAt: new Date(),
 				updatedAt: new Date()
 			};
@@ -268,8 +246,6 @@ export function createOrderApi({
 
 			res.json({ order: serializeOrder(order) });
 		});
-
-		paymentApi.registerRoutes(app);
 
 		// -------------------------
 		// UPDATE ORDER STATUS AND DETAILS
@@ -370,7 +346,7 @@ export function createOrderApi({
 				}
 			}
 
-			// Lock the total once checkout begins so the provider's amount cannot diverge from the order.
+			// Management may update the order total.
 			if (isManager && Object.hasOwn(updates, 'totalAmount')) {
 				const amountMinor = parseAmountToMinorUnits(updates.totalAmount);
 
@@ -378,19 +354,9 @@ export function createOrderApi({
 					return res.status(400).json({ error: 'Enter a valid order total greater than zero.' });
 				}
 
-				const activePayment = order.payments?.some(
-					(payment) => payment.status === 'creating' || payment.status === 'pending' || payment.status === 'paid'
-				);
-
-				if (amountMinor !== order.amountMinor && activePayment) {
-					return res.status(409).json({ error: 'The total cannot change after a payment link has been created.' });
-				}
-
 				if (amountMinor !== order.amountMinor) {
 					fieldsToSet.amountMinor = amountMinor;
 					fieldsToSet.currency = order.currency ?? orderCurrency;
-					fieldsToSet.paymentStatus = 'unpaid';
-					fieldsToSet.paidAmountMinor = 0;
 				}
 			}
 
@@ -473,8 +439,7 @@ export function createOrderApi({
 	// FORMAT ORDER RESPONSE FOR THE FRONTEND
 	// -------------------------
 	function serializeOrder(order) {
-		const { _id, ...details } = order;
-		const latestPayment = details.payments?.at(-1);
+		const { _id, payments, paymentStatus, paidAmountMinor, ...details } = order;
 
 		return {
 			id: _id.toHexString(),
@@ -484,14 +449,9 @@ export function createOrderApi({
 			customerId: details.customerId ?? '',
 			amountMinor: Number.isSafeInteger(details.amountMinor) ? details.amountMinor : null,
 			currency: details.currency ?? orderCurrency,
-			paymentStatus: details.paymentStatus ?? 'unpaid',
-			paidAmountMinor: Number.isSafeInteger(details.paidAmountMinor) ? details.paidAmountMinor : 0,
-			fileCount: Array.isArray(details.files) ? details.files.length : 0,
-			latestPaymentLink: latestPayment?.status === 'pending'
-				? { provider: latestPayment.provider, url: latestPayment.url }
-				: null
+			fileCount: Array.isArray(details.files) ? details.files.length : 0
 		};
 	}
 
-	return { registerStripeWebhook, registerRoutes, nextOrderReferenceNumber };
+	return { registerRoutes, nextOrderReferenceNumber };
 }

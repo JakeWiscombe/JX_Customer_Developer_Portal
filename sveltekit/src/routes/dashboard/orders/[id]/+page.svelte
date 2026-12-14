@@ -44,13 +44,6 @@
 		{#if form?.error}
 			<p class="form-error" role="alert">{form.error}</p>
 		{/if}
-		{#if data.paymentError}
-			<p class="form-error" role="alert">{data.paymentError}</p>
-		{/if}
-		{#if data.paymentCancelled}
-			<p class="payment-notice" role="status">Checkout was cancelled. No payment was recorded.</p>
-		{/if}
-
 		{#if data.canClaimOrder}
 			<section class="edit-card" aria-labelledby="claim-order-title">
 				<h2 id="claim-order-title">Unassigned order</h2>
@@ -61,19 +54,13 @@
 			</section>
 		{/if}
 
-		<!-- Summary tracker: amount/payment/file data and the current position in the workflow. -->
+		<!-- Summary tracker: order total, files and the current position in the workflow. -->
 		<section class="tracker-card" aria-labelledby="order-tracker-title">
 			<h2 id="order-tracker-title">Order tracker</h2>
 			<div class="tracker-summary">
 				<div>
 					<span>Order total</span>
 					<strong>{formatCurrency(data.order.amountMinor, data.order.currency)}</strong>
-				</div>
-				<div>
-					<span>Payment</span>
-					<strong class:paid={data.order.paymentStatus === 'paid'}>
-						{data.order.paymentStatus === 'paid' ? 'Paid' : 'Unpaid'}
-					</strong>
 				</div>
 				<div>
 					<span>Current stage</span>
@@ -93,20 +80,6 @@
 				{/each}
 			</ol>
 		</section>
-
-		<!-- Payment actions post to SvelteKit server actions, which request verified provider links from Express. -->
-		{#if data.order.paymentStatus !== 'paid' && data.order.amountMinor !== null}
-			<section class="payment-card" aria-labelledby="order-payment-title">
-				<h2 id="order-payment-title">Make a payment</h2>
-				<p>Pay {formatCurrency(data.order.amountMinor, data.order.currency)} securely with Stripe or PayPal.</p>
-				{#if data.canCreatePaymentLink}
-					<form method="POST" action="?/createPaymentLink" class="payment-actions">
-						<button type="submit" name="provider" value="stripe">Pay via Stripe</button>
-						<button type="submit" name="provider" value="paypal">Pay via PayPal</button>
-					</form>
-				{/if}
-			</section>
-		{/if}
 
 		<!-- Customer, creator, assignee, description, and timestamps for this order. -->
 		<section class="details-card" aria-labelledby="order-information-title">
@@ -166,7 +139,7 @@
 			</section>
 		{/if}
 
-		<!-- Management-only editing; total changes are blocked after payment checkout has begun. -->
+		<!-- Management-only editing for order details and total. -->
 		{#if data.user.roles?.management}
 			<section class="edit-card" aria-labelledby="edit-order-title">
 				<h2 id="edit-order-title">Edit order details</h2>
@@ -215,7 +188,6 @@
 							step="0.01"
 							required
 							value={form?.values?.totalAmount ?? (data.order.amountMinor === null ? '' : (data.order.amountMinor / 100).toFixed(2))}
-							readonly={data.order.paymentStatus === 'paid' || Boolean(data.order.latestPaymentLink)}
 						/>
 					</label>
 					<button type="submit">Save order details</button>
@@ -298,11 +270,10 @@
 		font-weight: 600;
 	}
 
-	/* Tracker summary, progress stages, and provider checkout actions. */
+	/* Tracker summary and progress stages. */
 	.details-card,
 	.edit-card,
-	.tracker-card,
-	.payment-card {
+	.tracker-card {
 		margin-top: 20px;
 		padding: 22px;
 		border: 1px solid #dfe2eb;
@@ -312,7 +283,7 @@
 
 	.tracker-summary {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 12px;
 	}
 
@@ -332,10 +303,6 @@
 	.tracker-summary strong {
 		color: #16214d;
 		font-size: 13px;
-	}
-
-	.tracker-summary strong.paid {
-		color: #087f5b;
 	}
 
 	.stage-tracker {
@@ -378,44 +345,6 @@
 	.stage-tracker li.current {
 		color: #16214d;
 		font-weight: 700;
-	}
-
-	.payment-card p {
-		margin: 0 0 16px;
-		color: #596c9e;
-		font-size: 12px;
-	}
-
-	.payment-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 10px;
-	}
-
-	.payment-actions button {
-		display: inline-flex;
-		width: fit-content;
-		align-items: center;
-		padding: 10px 14px;
-		border: 0;
-		border-radius: 8px;
-		background: #16214d;
-		color: #fff;
-		font: inherit;
-		font-size: 12px;
-		font-weight: 600;
-		text-decoration: none;
-		cursor: pointer;
-	}
-
-	.payment-actions button:last-child {
-		background: #4774e5;
-	}
-
-	.payment-notice {
-		margin: 14px 0 0;
-		color: #596c9e;
-		font-size: 12px;
 	}
 
 	/* Order information and staff edit forms. */

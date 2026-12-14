@@ -194,7 +194,6 @@
 								<div class="order-title">
 									<strong class="order-reference">{order.reference} - {order.title}</strong>
 									<span class="status-badge">{order.status}</span>
-									<span class="status-badge">{order.paymentStatus === 'paid' ? 'Paid' : 'Unpaid'}</span>
 								</div>
 								<time datetime={order.createdAt}>{order.createdAt.slice(0, 10)}</time>
 							</div>
